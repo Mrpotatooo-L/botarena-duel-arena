@@ -25,8 +25,11 @@ mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 `main.ts` copies `game/` and `screenshots/` to the output directory and writes
 `dossier.json` there. In the grader's container the output directory is
 `/output`. Before handing in, it also verifies that `game/index.html` makes no
-network reference (no external `src`/`href`, CSS `url(http…)`, `fetch`, XHR or
-WebSocket), so the offline claim above is checked, not just asserted.
+network reference (no absolute or protocol-relative `src`/`href`/`action`/`poster`,
+CSS `url(…)` or `@import`, dynamic `import('https://…')`, `fetch`, XHR, WebSocket,
+EventSource or `navigator.sendBeacon`), so the offline claim above is checked,
+not just asserted. Its one-line summary also reports the screenshots' combined
+size and the largest image as a share of the per-image cap.
 
 Keyboard: `Space` plays/pauses, `←`/`→` step back/forward and `R` restarts on
 the Arena and Replay screens; `1`–`5` switch screens. Typing in a seed field

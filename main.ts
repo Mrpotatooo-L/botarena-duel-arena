@@ -24,13 +24,18 @@ mkdirSync(join(out, 'screenshots'), { recursive: true });
 if (existsSync(join(here, 'screenshots'))) cpSync(join(here, 'screenshots'), join(out, 'screenshots'), { recursive: true });
 
 // Offline guarantee, checked before handing in: game/index.html must not load anything over the
-// network (no http(s) src/href, no CSS url(http...), no fetch/XHR/WebSocket), so the app really
-// does run straight from its own files. Plain-text links a human could click are fine.
+// network, so the app really does run straight from its own files. That covers absolute and
+// protocol-relative URLs in src/href/action/poster attributes, CSS url(...) and @import, dynamic
+// import('https://...'), and the network APIs fetch/XHR/WebSocket/EventSource/sendBeacon.
+// Plain-text links a human could click are fine.
 const indexHtml = readFileSync(join(here, 'game', 'index.html'), 'utf8');
 const networkRefs = [
-  ...indexHtml.matchAll(/(?:src|href)\s*=\s*["']https?:\/\/[^"']+/gi),
-  ...indexHtml.matchAll(/url\(\s*["']?https?:\/\/[^)]+/gi),
-  ...indexHtml.matchAll(/\b(?:fetch|XMLHttpRequest|WebSocket)\s*\(/g),
+  ...indexHtml.matchAll(/(?:src|href|action|poster)\s*=\s*["'](?:https?:)?\/\/[^"']+/gi),
+  ...indexHtml.matchAll(/url\(\s*["']?(?:https?:)?\/\/[^)]+/gi),
+  ...indexHtml.matchAll(/@import\s+(?:url\(\s*)?["'](?:https?:)?\/\/[^"')]+/gi),
+  ...indexHtml.matchAll(/\bimport\s*\(\s*["'](?:https?:)?\/\/[^"']+/gi),
+  ...indexHtml.matchAll(/\b(?:fetch|XMLHttpRequest|WebSocket|EventSource)\s*\(/g),
+  ...indexHtml.matchAll(/\bnavigator\s*\.\s*sendBeacon\s*\(/g),
 ].map((m) => m[0]);
 if (networkRefs.length > 0) {
   console.error(`main.ts: game/index.html must run offline, but it references the network:\n  ${networkRefs.join('\n  ')}`);
@@ -61,12 +66,17 @@ try {
   process.exitCode = 1;
 }
 if (!process.exitCode) {
-  // One-line hand-in summary for a local run: what was copied and written.
+  // One-line hand-in summary for a local run: what was copied and written, screenshots with their
+  // combined size so an over-cap image is obvious before submitting.
   const shots = readdirSync(join(out, 'screenshots')).filter((n) => !n.startsWith('.')).sort();
   const kib = (p: string) => `${(statSync(p).size / 1024).toFixed(1)} KiB`;
+  const shotBytes = shots.map((n) => statSync(join(out, 'screenshots', n)).size);
+  const shotsKib = `${(shotBytes.reduce((sum, b) => sum + b, 0) / 1024).toFixed(1)} KiB`;
+  const largestPct = shots.length > 0 ? Math.round((Math.max(...shotBytes) / caps.screenshots.max_bytes) * 100) : 0;
   console.log(
     `BotArena hand-in ready in ${out}: game/index.html ${kib(join(out, 'game', 'index.html'))} (offline-checked), ` +
-    `${shots.length} screenshots (${shots.join(', ')}), dossier.json ${kib(join(out, 'dossier.json'))}.`,
+    `${shots.length} screenshots (${shots.join(', ')}; ${shotsKib} total, largest ${largestPct}% of the per-image cap), ` +
+    `dossier.json ${kib(join(out, 'dossier.json'))}.`,
   );
 }
 
